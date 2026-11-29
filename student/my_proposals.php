@@ -1,11 +1,25 @@
 <?php
 session_start();
 require_once __DIR__ . "/../config/database.php";
+require_once __DIR__ . "/../config/schema_helper.php";
+require_once __DIR__ . "/../config/activity_logger.php";
 require_once __DIR__ . "/../includes/auth.php";
+require_once __DIR__ . "/../includes/proposal_comments_helper.php";
 
 requireAuth('student', '../login.php');
+ensureGroupwareSchema($conn);
 
 $userId = (int) $_SESSION['user_id'];
+if (empty($_SESSION['csrf_token'])) {
+    $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+}
+$csrfToken = $_SESSION['csrf_token'];
+
+$teamQuery = $conn->prepare("SELECT team_id FROM team_members WHERE user_id = ? LIMIT 1");
+$teamQuery->execute([$userId]);
+$userTeamId = (int) ($teamQuery->fetchColumn() ?: 0);
+
+$commentResult = handleProposalCommentPost($conn, $userId, 'student', $userTeamId ?: null);
 
 // Fetch proposals submitted by this user
 $stmt = $conn->prepare("
@@ -16,6 +30,7 @@ $stmt = $conn->prepare("
 ");
 $stmt->execute([$userId]);
 $proposals = $stmt->fetchAll(PDO::FETCH_ASSOC);
+$commentsMap = getProposalCommentsMap($conn, array_column($proposals, 'id'));
 
 // Metrics
 $pendingCount = 0;
@@ -46,7 +61,7 @@ include __DIR__ . "/../includes/layout_head.php";
             <div class="page-header">
                 <div>
                     <h1 class="page-title">My Submitted Proposals</h1>
-                    <p class="page-subtitle">Track the consensus status and peer voting decisions on your change requests.</p>
+                    <p class="page-subtitle">Track the consensus status, peer voting decisions, and team discussion on your requests.</p>
                 </div>
                 <div class="page-actions">
                     <a href="proposals.php" class="btn btn-primary">
@@ -58,6 +73,12 @@ include __DIR__ . "/../includes/layout_head.php";
                     </a>
                 </div>
             </div>
+
+            <?php if ($commentResult !== null): ?>
+                <div class="alert <?php echo $commentResult['success'] ? 'alert-success' : 'alert-danger'; ?>" role="alert">
+                    <span><?php echo htmlspecialchars($commentResult['message']); ?></span>
+                </div>
+            <?php endif; ?>
 
             <!-- Summary Metrics Cards -->
             <section class="stats-grid" style="margin-bottom: 24px;">
@@ -113,6 +134,8 @@ include __DIR__ . "/../includes/layout_head.php";
                             </div>
 
                             <p style="font-size: 0.88rem; color: var(--text-secondary); line-height: 1.6; white-space: pre-wrap; margin: 0;"><?php echo htmlspecialchars($prop['description']); ?></p>
+
+                            <?php renderProposalDiscussionBlock((int) $prop['id'], $commentsMap[(int) $prop['id']] ?? [], $csrfToken, 'my_proposals.php'); ?>
                         </article>
                     <?php endforeach; ?>
                 </div>

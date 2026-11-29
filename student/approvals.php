@@ -1,12 +1,19 @@
 <?php
 session_start();
 require_once __DIR__ . "/../config/database.php";
+require_once __DIR__ . "/../config/schema_helper.php";
 require_once __DIR__ . "/../config/activity_logger.php";
 require_once __DIR__ . "/../includes/auth.php";
+require_once __DIR__ . "/../includes/proposal_comments_helper.php";
 
 requireAuth('student', '../login.php');
+ensureGroupwareSchema($conn);
 
 $userId = (int) $_SESSION["user_id"];
+if (empty($_SESSION['csrf_token'])) {
+    $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+}
+$csrfToken = $_SESSION['csrf_token'];
 $message = "";
 $isVoteSuccess = false;
 
@@ -26,8 +33,12 @@ if (!$team) {
 
 $teamId = (int) $team["team_id"];
 
-// Process a vote and calculate the majority decision
-if ($_SERVER["REQUEST_METHOD"] === "POST") {
+// Process proposal discussion comment or vote
+$commentResult = handleProposalCommentPost($conn, $userId, 'student', $teamId);
+if ($commentResult !== null) {
+    $message = $commentResult['message'];
+    $isVoteSuccess = $commentResult['success'];
+} elseif ($_SERVER["REQUEST_METHOD"] === "POST") {
     $proposalId = filter_input(
         INPUT_POST,
         "proposal_id",
@@ -222,6 +233,7 @@ $stmt = $conn->prepare("
 
 $stmt->execute([$userId, $teamId, $userId]);
 $proposals = $stmt->fetchAll(PDO::FETCH_ASSOC);
+$commentsMap = getProposalCommentsMap($conn, array_column($proposals, 'id'));
 
 $pageTitle = "Proposal Approvals";
 $pageTitleHeader = "Approvals";
@@ -349,6 +361,8 @@ include __DIR__ . "/../includes/layout_head.php";
                                     </button>
                                 </form>
                             <?php endif; ?>
+
+                            <?php renderProposalDiscussionBlock((int) $prop['id'], $commentsMap[(int) $prop['id']] ?? [], $csrfToken, 'approvals.php'); ?>
                         </article>
                     <?php endforeach; ?>
                 </div>

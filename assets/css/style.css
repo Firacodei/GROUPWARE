@@ -1687,3 +1687,203 @@ img, svg {
     justify-content: flex-end;
     gap: 10px;
 }
+
+/* --------------------------------------------------------------------------
+   18. PRIORITY BADGES, PROJECT STATUSES, NOTIFICATIONS & PROPOSAL COMMENTS
+   -------------------------------------------------------------------------- */
+.priority-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 8px;
+    border-radius: var(--radius-sm);
+    font-size: 0.72rem;
+    font-weight: 600;
+    text-transform: capitalize;
+    border: 1px solid transparent;
+}
+
+.priority-high {
+    background: var(--danger-subtle);
+    color: #F87171;
+    border-color: rgba(239, 68, 68, 0.3);
+}
+
+.priority-medium {
+    background: var(--warning-subtle);
+    color: #FBBF24;
+    border-color: rgba(245, 158, 11, 0.3);
+}
+
+.priority-low {
+    background: rgba(148, 163, 184, 0.12);
+    color: var(--text-secondary);
+    border-color: var(--border);
+}
+
+.status-badge.status-active {
+    background: var(--primary-subtle);
+    color: var(--primary);
+    border-color: rgba(59, 130, 246, 0.3);
+}
+.status-badge.status-active::before { background: var(--primary); }
+
+.status-badge.status-planning {
+    background: rgba(168, 85, 247, 0.12);
+    color: #C084FC;
+    border-color: rgba(168, 85, 247, 0.3);
+}
+.status-badge.status-planning::before { background: #C084FC; }
+
+.status-badge.status-on_hold {
+    background: var(--warning-subtle);
+    color: var(--warning);
+    border-color: rgba(245, 158, 11, 0.3);
+}
+.status-badge.status-on_hold::before { background: var(--warning); }
+
+/* Notification Dropdown */
+.notification-dropdown-wrap {
+    position: relative;
+}
+
+.notification-menu {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 8px);
+    width: 340px;
+    max-width: calc(100vw - 32px);
+    background: var(--bg-elevated);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    box-shadow: 0 14px 30px -6px rgba(0, 0, 0, 0.6);
+    display: none;
+    flex-direction: column;
+    z-index: 55;
+    overflow: hidden;
+    animation: dropdownFadeIn 120ms ease;
+}
+
+.notification-menu.show {
+    display: flex;
+}
+
+.notification-menu-header {
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 0.84rem;
+    font-weight: 600;
+    color: var(--text-primary);
+}
+
+.notification-list {
+    max-height: 320px;
+    overflow-y: auto;
+}
+
+.notification-item {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    padding: 11px 16px;
+    border-bottom: 1px solid var(--border-subtle);
+    text-decoration: none;
+    transition: background var(--transition-fast);
+}
+
+.notification-item:last-child {
+    border-bottom: none;
+}
+
+.notification-item:hover {
+    background: var(--bg-card);
+}
+
+.notification-item-title {
+    font-size: 0.82rem;
+    color: var(--text-primary);
+    line-height: 1.4;
+}
+
+.notification-item-time {
+    font-size: 0.72rem;
+    color: var(--text-muted);
+}
+
+.notification-menu-footer {
+    padding: 10px 16px;
+    border-top: 1px solid var(--border);
+    background: var(--bg-card);
+    text-align: center;
+    font-size: 0.8rem;
+}
+
+/* Proposal Discussion Thread */
+.comment-thread {
+    margin-top: 18px;
+    padding-top: 14px;
+    border-top: 1px solid var(--border);
+}
+
+.comment-thread-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 10px;
+}
+
+.comment-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-bottom: 12px;
+}
+
+.comment-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+}
+
+.comment-bubble {
+    flex: 1;
+    background: var(--bg-secondary);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+    padding: 9px 12px;
+}
+
+.comment-meta {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    font-size: 0.78rem;
+    margin-bottom: 4px;
+}
+
+.comment-meta strong {
+    color: var(--text-primary);
+}
+
+.comment-time {
+    color: var(--text-muted);
+    font-size: 0.72rem;
+    margin-left: auto;
+}
+
+.comment-text {
+    font-size: 0.84rem;
+    color: var(--text-secondary);
+    line-height: 1.5;
+    margin: 0;
+}
+
+.comment-form {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}

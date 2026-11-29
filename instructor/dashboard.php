@@ -1,10 +1,12 @@
 <?php
 session_start();
 require_once __DIR__ . "/../config/database.php";
+require_once __DIR__ . "/../config/schema_helper.php";
 require_once __DIR__ . "/../config/activity_logger.php";
 require_once __DIR__ . "/../includes/auth.php";
 
 requireAuth('instructor', '../login.php');
+ensureGroupwareSchema($conn);
 
 $instructorName = $_SESSION["full_name"];
 $instructorId = (int) $_SESSION["user_id"];
@@ -15,6 +17,7 @@ $membersCount = 0;
 $totalProposals = 0;
 $pendingProposals = 0;
 $totalTasksCount = 0;
+$totalProjectsCount = 0;
 $teams = [];
 $recentProposals = [];
 $recentActivities = [];
@@ -48,6 +51,11 @@ try {
     // Total tasks count
     $totalTasksCount = (int) $conn->query("
         SELECT COUNT(*) FROM tasks
+    ")->fetchColumn();
+
+    // Total projects count
+    $totalProjectsCount = (int) $conn->query("
+        SELECT COUNT(*) FROM projects
     ")->fetchColumn();
 
     // Recent proposals across all teams
@@ -96,6 +104,9 @@ include __DIR__ . "/../includes/layout_head.php";
                             <line x1="5" y1="12" x2="19" y2="12"></line>
                         </svg>
                         <span>Create &amp; Assign Task</span>
+                    </a>
+                    <a href="projects.php" class="btn btn-secondary">
+                        <span>Projects (<?php echo $totalProjectsCount; ?>)</span>
                     </a>
                     <a href="teams.php" class="btn btn-secondary">
                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
