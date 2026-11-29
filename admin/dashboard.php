@@ -148,7 +148,10 @@ include __DIR__ . "/../includes/layout_head.php";
                         <h3 class="card-title">User Accounts Directory</h3>
                         <p class="card-subtitle">Active member profiles and security permissions</p>
                     </div>
-                    <a href="create_user.php" class="btn btn-primary btn-sm">+ Add Member</a>
+                    <div style="display: flex; gap: 8px; align-items: center;">
+                        <a href="users.php" class="btn btn-ghost btn-sm">Manage All &rarr;</a>
+                        <a href="create_user.php" class="btn btn-primary btn-sm">+ Add Member</a>
+                    </div>
                 </div>
                 <div class="card-body" style="padding: 0;">
                     <?php if (!empty($recentUsers)): ?>
@@ -215,7 +218,7 @@ include __DIR__ . "/../includes/layout_head.php";
                             <h3 class="card-title">Team Workspaces</h3>
                             <p class="card-subtitle">Active project groups</p>
                         </div>
-                        <span class="badge-role"><?php echo $teamsCount; ?> Workspaces</span>
+                        <a href="teams.php" class="btn btn-ghost btn-sm">Manage Teams &rarr;</a>
                     </div>
                     <div class="card-body" style="padding: 0;">
                         <?php if (!empty($teamsList)): ?>

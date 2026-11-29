@@ -193,7 +193,7 @@ if ($userRole === 'admin') {
             <?php elseif ($userRole === 'admin'): ?>
                 <!-- User Accounts -->
                 <li>
-                    <a href="<?php echo $rootUrl; ?>admin/dashboard.php#user-management" class="nav-item-link <?php echo $activeNav === 'users' ? 'active' : ''; ?>" title="User Accounts">
+                    <a href="<?php echo $rootUrl; ?>admin/users.php" class="nav-item-link <?php echo $activeNav === 'users' ? 'active' : ''; ?>" title="User Accounts">
                         <svg class="nav-item-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                             <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
                             <circle cx="8.5" cy="7" r="4"></circle>
@@ -216,7 +216,7 @@ if ($userRole === 'admin') {
                 </li>
                 <!-- Teams & Workspaces -->
                 <li>
-                    <a href="<?php echo $rootUrl; ?>admin/dashboard.php#team-management" class="nav-item-link <?php echo $activeNav === 'teams' ? 'active' : ''; ?>" title="Teams">
+                    <a href="<?php echo $rootUrl; ?>admin/teams.php" class="nav-item-link <?php echo $activeNav === 'teams' ? 'active' : ''; ?>" title="Teams">
                         <svg class="nav-item-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                             <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
                             <polyline points="2 17 12 22 22 17"></polyline>
