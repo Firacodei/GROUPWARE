@@ -4,6 +4,7 @@ require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../config/schema_helper.php';
 require_once __DIR__ . '/../config/activity_logger.php';
 require_once __DIR__ . '/../includes/auth.php';
+require_once __DIR__ . '/../includes/export_helper.php';
 
 requireAuth('instructor', '../login.php');
 ensureGroupwareSchema($conn);
@@ -39,6 +40,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $projectId = filter_input(INPUT_POST, 'project_id', FILTER_VALIDATE_INT) ?: null;
         $title = trim((string) ($_POST['title'] ?? ''));
         $description = trim((string) ($_POST['description'] ?? ''));
+        $referenceUrl = validateReferenceUrl($_POST['reference_url'] ?? '');
         $dueDate = trim((string) ($_POST['due_date'] ?? ''));
         $priority = (string) ($_POST['priority'] ?? 'medium');
         if (!in_array($priority, $allowedPriorities, true)) {
@@ -58,6 +60,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
         if ($description === '') {
             $errors[] = 'Please provide a task description and acceptance criteria.';
+        }
+        if ($referenceUrl === false) {
+            $errors[] = 'Please enter a valid http:// or https:// reference URL.';
         }
 
         $dateObject = DateTime::createFromFormat('!Y-m-d', $dueDate);
@@ -92,15 +97,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                     $insertTask = $conn->prepare("
                         INSERT INTO tasks
-                            (team_id, project_id, title, description, assigned_to, created_by, due_date, status, priority)
+                            (team_id, project_id, title, description, reference_url, assigned_to, created_by, due_date, status, priority)
                         VALUES
-                            (:team_id, :project_id, :title, :description, :assigned_to, :created_by, :due_date, 'pending', :priority)
+                            (:team_id, :project_id, :title, :description, :reference_url, :assigned_to, :created_by, :due_date, 'pending', :priority)
                     ");
                     $insertTask->execute([
                         ':team_id' => $teamId,
                         ':project_id' => $projectId,
                         ':title' => $title,
                         ':description' => $description,
+                        ':reference_url' => $referenceUrl,
                         ':assigned_to' => $studentId,
                         ':created_by' => $instructorId,
                         ':due_date' => $dueDate,
@@ -248,6 +254,7 @@ try {
                 t.project_id,
                 t.title,
                 t.description,
+                t.reference_url,
                 t.status,
                 t.priority,
                 t.due_date,
@@ -293,6 +300,21 @@ try {
     $pageError = 'Failed to load task records.';
 }
 
+if (($_GET['export'] ?? '') === 'csv') {
+    $rows = array_map(fn($t) => [
+        $t['id'],
+        $t['title'],
+        $t['team_name'],
+        $t['project_name'] ?? '',
+        $t['assignee_name'],
+        $t['priority'] ?? 'medium',
+        $t['status'],
+        $t['due_date'] ?? '',
+        $t['reference_url'] ?? '',
+    ], $tasks);
+    outputCsvDownload('tasks_report.csv', ['ID', 'Title', 'Team', 'Project', 'Assignee', 'Priority', 'Status', 'Due Date', 'Reference Link'], $rows);
+}
+
 $today = date('Y-m-d');
 $pageTitle = "Task Management";
 $pageTitleHeader = "Tasks";
@@ -315,6 +337,8 @@ include __DIR__ . "/../includes/layout_head.php";
                     <p class="page-subtitle">Assign deliverables with priority levels, link them to projects, and edit or monitor progress.</p>
                 </div>
                 <div class="page-actions">
+                    <a href="tasks.php?team_id=<?php echo $filterTeam; ?>&status=<?php echo urlencode($filterStatus); ?>&priority=<?php echo urlencode($filterPriority); ?>&export=csv" class="btn btn-secondary">Export CSV</a>
+                    <button type="button" class="btn btn-secondary" onclick="window.print();">Print</button>
                     <a href="projects.php" class="btn btn-secondary">Manage Projects</a>
                 </div>
             </div>
@@ -436,6 +460,19 @@ include __DIR__ . "/../includes/layout_head.php";
                                         required
                                         placeholder="Specific implementation details, requirements, and deliverables..."
                                     ><?php echo htmlspecialchars($_POST['description'] ?? ''); ?></textarea>
+                                </div>
+
+                                <div class="form-group">
+                                    <label for="reference_url" class="form-label">Reference Link (Optional)</label>
+                                    <input
+                                        type="url"
+                                        id="reference_url"
+                                        name="reference_url"
+                                        class="form-control"
+                                        maxlength="500"
+                                        placeholder="https://docs.google.com/... or https://github.com/..."
+                                        value="<?php echo htmlspecialchars($_POST['reference_url'] ?? ''); ?>"
+                                    >
                                 </div>
 
                                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">

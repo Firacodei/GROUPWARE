@@ -12,7 +12,7 @@ $isSuccess = false;
 // Fetch current user details
 $userStmt = $conn->prepare("SELECT id, full_name, email, role FROM users WHERE id = ?");
 $userStmt->execute([$userId]);
-$currentUser = $userStmt->fetch(PDO::FETCH_ASSOC);
+$currentUser = $userStmt->fetch(PDO::FETCH_ASSOC); 
 
 if (!$currentUser) {
     die("User profile could not be loaded.");

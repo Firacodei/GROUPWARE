@@ -1,9 +1,11 @@
 <?php
 session_start();
 require_once __DIR__ . "/../config/database.php";
+require_once __DIR__ . "/../config/schema_helper.php";
 require_once __DIR__ . "/../includes/auth.php";
 
 requireAuth('student', '../login.php');
+ensureGroupwareSchema($conn);
 
 $studentId = (int) $_SESSION["user_id"];
 
@@ -16,6 +18,9 @@ $totalTasks = 0;
 $completedTasks = 0;
 $inProgressTasks = 0;
 $pendingTasks = 0;
+$highPriority = 0;
+$mediumPriority = 0;
+$lowPriority = 0;
 $myProposalsTotal = 0;
 $myProposalsApproved = 0;
 $myProposalsRejected = 0;
@@ -32,7 +37,10 @@ if ($team) {
                 COUNT(*) AS total,
                 SUM(status = 'completed') AS completed,
                 SUM(status = 'in_progress') AS in_progress,
-                SUM(status = 'pending') AS pending
+                SUM(status = 'pending') AS pending,
+                SUM(priority = 'high') AS high_p,
+                SUM(priority = 'medium') AS medium_p,
+                SUM(priority = 'low') AS low_p
             FROM tasks
             WHERE assigned_to = ?
         ");
@@ -43,6 +51,9 @@ if ($team) {
             $completedTasks = (int) ($row['completed'] ?? 0);
             $inProgressTasks = (int) ($row['in_progress'] ?? 0);
             $pendingTasks = (int) ($row['pending'] ?? 0);
+            $highPriority = (int) ($row['high_p'] ?? 0);
+            $mediumPriority = (int) ($row['medium_p'] ?? 0);
+            $lowPriority = (int) ($row['low_p'] ?? 0);
         }
     } catch (PDOException $e) {}
 
@@ -95,6 +106,9 @@ include __DIR__ . "/../includes/layout_head.php";
                     <h1 class="page-title">Personal Contribution Analytics</h1>
                     <p class="page-subtitle">Real-time performance metrics, task velocity, and consensus acceptance rates.</p>
                 </div>
+                <div class="page-actions">
+                    <button type="button" class="btn btn-secondary" onclick="window.print();">Print Report</button>
+                </div>
             </div>
 
             <!-- Stats Overview -->
@@ -124,91 +138,32 @@ include __DIR__ . "/../includes/layout_head.php";
                 </div>
             </section>
 
-            <!-- Detailed Visual Distributions -->
+            <!-- Interactive Charts -->
             <div class="grid-2">
-                <!-- Task Progress Card -->
                 <div class="card">
                     <div class="card-header">
                         <div>
-                            <h3 class="card-title">Task Completion Distribution</h3>
-                            <p class="card-subtitle">Real breakdown of your individual tasks</p>
+                            <h3 class="card-title">Task Status Distribution</h3>
+                            <p class="card-subtitle">Real breakdown of your assigned tasks</p>
                         </div>
                     </div>
                     <div class="card-body">
-                        <div style="margin-bottom: 20px;">
-                            <div style="display: flex; justify-content: space-between; font-size: 0.84rem; margin-bottom: 6px;">
-                                <span>Completed (<?php echo $completedTasks; ?>)</span>
-                                <strong style="color: var(--success);"><?php echo $taskCompletionRate; ?>%</strong>
-                            </div>
-                            <div class="progress-bar-wrap">
-                                <div class="progress-bar-fill green" style="width: <?php echo $taskCompletionRate; ?>%;"></div>
-                            </div>
-                        </div>
-
-                        <div style="margin-bottom: 20px;">
-                            <?php $inProgPct = $totalTasks > 0 ? round(($inProgressTasks / $totalTasks) * 100) : 0; ?>
-                            <div style="display: flex; justify-content: space-between; font-size: 0.84rem; margin-bottom: 6px;">
-                                <span>In Progress (<?php echo $inProgressTasks; ?>)</span>
-                                <strong style="color: var(--primary);"><?php echo $inProgPct; ?>%</strong>
-                            </div>
-                            <div class="progress-bar-wrap">
-                                <div class="progress-bar-fill blue" style="width: <?php echo $inProgPct; ?>%;"></div>
-                            </div>
-                        </div>
-
-                        <div>
-                            <?php $pendingPct = $totalTasks > 0 ? round(($pendingTasks / $totalTasks) * 100) : 0; ?>
-                            <div style="display: flex; justify-content: space-between; font-size: 0.84rem; margin-bottom: 6px;">
-                                <span>Pending (<?php echo $pendingTasks; ?>)</span>
-                                <strong style="color: var(--warning);"><?php echo $pendingPct; ?>%</strong>
-                            </div>
-                            <div class="progress-bar-wrap">
-                                <div class="progress-bar-fill amber" style="width: <?php echo $pendingPct; ?>%;"></div>
-                            </div>
+                        <div class="chart-canvas-wrap">
+                            <canvas id="studentTaskStatusChart"></canvas>
                         </div>
                     </div>
                 </div>
 
-                <!-- Proposal Acceptance Breakdown -->
                 <div class="card">
                     <div class="card-header">
                         <div>
-                            <h3 class="card-title">Proposal Acceptance Breakdown</h3>
-                            <p class="card-subtitle">Review outcomes of your submitted proposals</p>
+                            <h3 class="card-title">Tasks by Priority &amp; Proposals</h3>
+                            <p class="card-subtitle">Workload priority vs. proposal outcomes</p>
                         </div>
                     </div>
                     <div class="card-body">
-                        <div style="margin-bottom: 20px;">
-                            <?php $appPct = $myProposalsTotal > 0 ? round(($myProposalsApproved / $myProposalsTotal) * 100) : 0; ?>
-                            <div style="display: flex; justify-content: space-between; font-size: 0.84rem; margin-bottom: 6px;">
-                                <span>Approved by Consensus (<?php echo $myProposalsApproved; ?>)</span>
-                                <strong style="color: var(--success);"><?php echo $appPct; ?>%</strong>
-                            </div>
-                            <div class="progress-bar-wrap">
-                                <div class="progress-bar-fill green" style="width: <?php echo $appPct; ?>%;"></div>
-                            </div>
-                        </div>
-
-                        <div style="margin-bottom: 20px;">
-                            <?php $pendPct = $myProposalsTotal > 0 ? round(($myProposalsPending / $myProposalsTotal) * 100) : 0; ?>
-                            <div style="display: flex; justify-content: space-between; font-size: 0.84rem; margin-bottom: 6px;">
-                                <span>Pending Peer Voting (<?php echo $myProposalsPending; ?>)</span>
-                                <strong style="color: var(--warning);"><?php echo $pendPct; ?>%</strong>
-                            </div>
-                            <div class="progress-bar-wrap">
-                                <div class="progress-bar-fill amber" style="width: <?php echo $pendPct; ?>%;"></div>
-                            </div>
-                        </div>
-
-                        <div>
-                            <?php $rejPct = $myProposalsTotal > 0 ? round(($myProposalsRejected / $myProposalsTotal) * 100) : 0; ?>
-                            <div style="display: flex; justify-content: space-between; font-size: 0.84rem; margin-bottom: 6px;">
-                                <span>Rejected by Majority (<?php echo $myProposalsRejected; ?>)</span>
-                                <strong style="color: var(--danger);"><?php echo $rejPct; ?>%</strong>
-                            </div>
-                            <div class="progress-bar-wrap">
-                                <div class="progress-bar-fill" style="background: var(--danger); width: <?php echo $rejPct; ?>%;"></div>
-                            </div>
+                        <div class="chart-canvas-wrap">
+                            <canvas id="studentPriorityChart"></canvas>
                         </div>
                     </div>
                 </div>
@@ -216,5 +171,57 @@ include __DIR__ . "/../includes/layout_head.php";
         </main>
     </div>
 </div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<script>
+(() => {
+    if (typeof Chart === 'undefined') return;
+    Chart.defaults.color = '#94A3B8';
+    Chart.defaults.borderColor = '#273449';
+
+    const statusCtx = document.getElementById('studentTaskStatusChart');
+    if (statusCtx) {
+        new Chart(statusCtx, {
+            type: 'doughnut',
+            data: {
+                labels: ['Completed', 'In Progress', 'Pending'],
+                datasets: [{
+                    data: <?php echo json_encode([$completedTasks, $inProgressTasks, $pendingTasks]); ?>,
+                    backgroundColor: ['#22C55E', '#3B82F6', '#F59E0B'],
+                    borderColor: '#151C2C',
+                    borderWidth: 3
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { position: 'bottom' } }
+            }
+        });
+    }
+
+    const prioCtx = document.getElementById('studentPriorityChart');
+    if (prioCtx) {
+        new Chart(prioCtx, {
+            type: 'bar',
+            data: {
+                labels: ['High Priority', 'Medium Priority', 'Low Priority', 'Proposals Approved', 'Proposals Rejected'],
+                datasets: [{
+                    label: 'Count',
+                    data: <?php echo json_encode([$highPriority, $mediumPriority, $lowPriority, $myProposalsApproved, $myProposalsRejected]); ?>,
+                    backgroundColor: ['#EF4444', '#F59E0B', '#64748B', '#22C55E', '#DC2626'],
+                    borderRadius: 6
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { display: false } },
+                scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }
+            }
+        });
+    }
+})();
+</script>
 
 <?php include __DIR__ . "/../includes/layout_footer.php"; ?>

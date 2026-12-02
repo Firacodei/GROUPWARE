@@ -4,6 +4,7 @@ require_once __DIR__ . "/../config/database.php";
 require_once __DIR__ . "/../config/schema_helper.php";
 require_once __DIR__ . "/../config/activity_logger.php";
 require_once __DIR__ . "/../includes/auth.php";
+require_once __DIR__ . "/../includes/assessment_helper.php";
 
 requireAuth('student', '../login.php');
 ensureGroupwareSchema($conn);
@@ -122,6 +123,11 @@ if ($team) {
 
     // Recent activity logs
     $teamActivities = getRecentTeamActivities($conn, $teamId, 6);
+
+    // Team leaderboard & contribution standings
+    $leaderboardData = calculateTeamLeaderboard($conn, $teamId);
+    $teamLeaderboard = $leaderboardData['leaderboard'];
+    $assessmentConfig = $leaderboardData['config'];
 }
 
 $pageTitle = "Team Member Overview";
@@ -364,32 +370,36 @@ include __DIR__ . "/../includes/layout_head.php";
                         </div>
                     </div>
 
-                    <!-- Team Workspace Members Section -->
+                    <!-- Live Team Leaderboard Section -->
                     <div class="card" id="team-section">
                         <div class="card-header">
                             <div>
-                                <h3 class="card-title">Team Workspace Members</h3>
-                                <p class="card-subtitle"><?php echo $team ? htmlspecialchars($team['team_name']) : 'Project Collaborators'; ?></p>
+                                <h3 class="card-title">Live Team Leaderboard</h3>
+                                <p class="card-subtitle"><?php echo $team ? htmlspecialchars($team['team_name']) . ' &bull; ' . htmlspecialchars($assessmentConfig['title'] ?? 'Assessment') . ' (' . htmlspecialchars((string) ($assessmentConfig['max_score'] ?? 50)) . ' marks)' : 'Project Collaborators'; ?></p>
                             </div>
-                            <span class="badge-role"><?php echo count($teamMembers); ?> Collaborators</span>
+                            <a href="team.php" class="btn btn-ghost btn-sm">Full Leaderboard &rarr;</a>
                         </div>
                         <div class="card-body" style="padding: 16px 22px;">
-                            <?php if (!empty($teamMembers)): ?>
+                            <?php if (!empty($teamLeaderboard)): ?>
                                 <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px;">
-                                    <?php foreach ($teamMembers as $member): ?>
+                                    <?php foreach ($teamLeaderboard as $member): ?>
                                         <div style="display: flex; align-items: center; gap: 12px; padding: 12px; background: var(--bg-elevated); border: 1px solid var(--border); border-radius: var(--radius-md);">
-                                            <div class="user-avatar-circle" style="width: 36px; height: 36px; font-size: 0.82rem;">
+                                            <strong style="font-size: 0.88rem; color: <?php echo $member['rank'] === 1 ? 'var(--warning)' : 'var(--text-muted)'; ?>; min-width: 24px;">
+                                                #<?php echo (int) $member['rank']; ?>
+                                            </strong>
+                                            <div class="user-avatar-circle" style="width: 34px; height: 34px; font-size: 0.8rem;">
                                                 <?php echo strtoupper(substr($member['full_name'], 0, 1)); ?>
                                             </div>
                                             <div style="overflow: hidden; flex: 1;">
                                                 <div style="font-weight: 600; font-size: 0.86rem; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
                                                     <?php echo htmlspecialchars($member['full_name']); ?>
-                                                    <?php if ((int) $member['id'] === $studentId): ?>
+                                                    <?php if ((int) $member['user_id'] === $studentId): ?>
                                                         <span style="font-size: 0.68rem; padding: 1px 6px; background: var(--primary-subtle); color: var(--primary); border-radius: 4px; margin-left: 4px;">You</span>
                                                     <?php endif; ?>
                                                 </div>
-                                                <div style="font-size: 0.75rem; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
-                                                    <?php echo htmlspecialchars($member['email']); ?>
+                                                <div style="font-size: 0.74rem; color: var(--text-secondary);">
+                                                    <?php echo number_format((float) $member['percentage'], 1); ?>% share &bull;
+                                                    <strong style="color: var(--success);"><?php echo number_format((float) $member['mark'], 2); ?> marks</strong>
                                                 </div>
                                             </div>
                                         </div>

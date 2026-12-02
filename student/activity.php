@@ -3,6 +3,7 @@ session_start();
 require_once __DIR__ . "/../config/database.php";
 require_once __DIR__ . "/../config/activity_logger.php";
 require_once __DIR__ . "/../includes/auth.php";
+require_once __DIR__ . "/../includes/export_helper.php";
 
 requireAuth('student', '../login.php');
 
@@ -23,10 +24,21 @@ if ($team) {
         LEFT JOIN users u ON a.user_id = u.id
         WHERE a.team_id = ?
         ORDER BY a.created_at DESC
-        LIMIT 50
+        LIMIT 100
     ");
     $stmt->execute([$teamId]);
     $activities = $stmt->fetchAll(PDO::FETCH_ASSOC);
+}
+
+if (($_GET['export'] ?? '') === 'csv') {
+    $rows = array_map(fn($a) => [
+        $a['id'],
+        $a['full_name'] ?? 'Teammate',
+        $a['activity_type'],
+        $a['description'],
+        $a['created_at'],
+    ], $activities);
+    outputCsvDownload('team_activity_log.csv', ['ID', 'Member', 'Type', 'Description', 'Timestamp'], $rows);
 }
 
 $pageTitle = "Activity History";
@@ -48,6 +60,10 @@ include __DIR__ . "/../includes/layout_head.php";
                 <div>
                     <h1 class="page-title">Activity History &amp; Audit Trail</h1>
                     <p class="page-subtitle">A chronological record of proposals, peer voting consensus, and task progress.</p>
+                </div>
+                <div class="page-actions">
+                    <a href="activity.php?export=csv" class="btn btn-secondary">Export CSV</a>
+                    <button type="button" class="btn btn-secondary" onclick="window.print();">Print</button>
                 </div>
             </div>
 

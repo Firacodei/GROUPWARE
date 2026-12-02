@@ -1,10 +1,13 @@
 <?php
 session_start();
 require_once __DIR__ . "/../config/database.php";
+require_once __DIR__ . "/../config/schema_helper.php";
 require_once __DIR__ . "/../config/activity_logger.php";
 require_once __DIR__ . "/../includes/auth.php";
+require_once __DIR__ . "/../includes/export_helper.php";
 
 requireAuth('student', '../login.php');
+ensureGroupwareSchema($conn);
 
 $userId = (int) $_SESSION['user_id'];
 $message = "";
@@ -13,11 +16,14 @@ $isSuccess = false;
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
     $title = trim($_POST['title'] ?? '');
     $description = trim($_POST['description'] ?? '');
+    $referenceUrl = validateReferenceUrl($_POST['reference_url'] ?? '');
 
     if ($title === "" || $description === "") {
         $message = "Please complete all required fields.";
     } elseif (strlen($title) > 150) {
         $message = "Proposal title must be 150 characters or fewer.";
+    } elseif ($referenceUrl === false) {
+        $message = "Please enter a valid http:// or https:// reference URL.";
     } else {
         // Find user's team
         $teamQuery = $conn->prepare("SELECT team_id FROM team_members WHERE user_id = ? LIMIT 1");
@@ -27,10 +33,10 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         if ($team) {
             $teamId = (int) $team['team_id'];
             $stmt = $conn->prepare("
-                INSERT INTO proposals (team_id, proposed_by, title, description)
-                VALUES (?, ?, ?, ?)
+                INSERT INTO proposals (team_id, proposed_by, title, description, reference_url)
+                VALUES (?, ?, ?, ?, ?)
             ");
-            $stmt->execute([$teamId, $userId, $title, $description]);
+            $stmt->execute([$teamId, $userId, $title, $description, $referenceUrl]);
             $newProposalId = (int) $conn->lastInsertId();
 
             logActivity(
@@ -136,6 +142,20 @@ include __DIR__ . "/../includes/layout_head.php";
                                 required
                             ><?php echo isset($_POST['description']) && !$isSuccess ? htmlspecialchars($_POST['description']) : ''; ?></textarea>
                             <span class="form-hint">Detailed descriptions receive 40% faster approvals during peer reviews.</span>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="reference_url" class="form-label">Reference Link / Document URL (Optional)</label>
+                            <input
+                                type="url"
+                                id="reference_url"
+                                name="reference_url"
+                                class="form-control"
+                                maxlength="500"
+                                placeholder="https://docs.google.com/... or https://github.com/..."
+                                value="<?php echo isset($_POST['reference_url']) && !$isSuccess ? htmlspecialchars($_POST['reference_url']) : ''; ?>"
+                            >
+                            <span class="form-hint">Attach a design doc, spec, or repository link for reviewers.</span>
                         </div>
 
                         <div style="display: flex; gap: 12px; align-items: center; margin-top: 26px;">

@@ -208,6 +208,7 @@ $stmt = $conn->prepare("
         p.id,
         p.title,
         p.description,
+        p.reference_url,
         p.created_at,
         p.proposed_by,
         u.full_name AS proposer,
@@ -316,6 +317,14 @@ include __DIR__ . "/../includes/layout_head.php";
 
                             <div style="background: var(--bg-secondary); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 16px; margin-bottom: 18px;">
                                 <p style="font-size: 0.88rem; color: var(--text-secondary); line-height: 1.6; white-space: pre-wrap; margin: 0;"><?php echo htmlspecialchars($prop["description"]); ?></p>
+                                <?php if (!empty($prop["reference_url"])): ?>
+                                    <div style="margin-top: 12px;">
+                                        <a href="<?php echo htmlspecialchars($prop["reference_url"]); ?>" target="_blank" rel="noopener noreferrer" class="reference-link-chip">
+                                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>
+                                            <span><?php echo htmlspecialchars($prop["reference_url"]); ?></span>
+                                        </a>
+                                    </div>
+                                <?php endif; ?>
                             </div>
 
                             <!-- Majority Progress & Consensus Tracker -->
