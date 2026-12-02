@@ -1,10 +1,12 @@
 <?php
 session_start();
 require_once __DIR__ . "/../config/database.php";
+require_once __DIR__ . "/../config/schema_helper.php";
 require_once __DIR__ . "/../config/activity_logger.php";
 require_once __DIR__ . "/../includes/auth.php";
 
 requireAuth('student', '../login.php');
+ensureGroupwareSchema($conn);
 
 $studentName = $_SESSION["full_name"];
 $studentId = (int) $_SESSION["user_id"];
@@ -21,6 +23,8 @@ $teamQuery->execute([$studentId]);
 $team = $teamQuery->fetch(PDO::FETCH_ASSOC);
 
 $teamMembers = [];
+$teamProjects = [];
+$projectsCount = 0;
 $pendingProposalsCount = 0;
 $activeTasksCount = 0;
 $completedTasksCount = 0;
@@ -29,6 +33,27 @@ $teamActivities = [];
 
 if ($team) {
     $teamId = (int) $team["id"];
+
+    // Team projects
+    try {
+        $projStmt = $conn->prepare("
+            SELECT p.id, p.name, p.description, p.status, p.deadline,
+                   (SELECT COUNT(*) FROM tasks WHERE project_id = p.id) AS total_tasks,
+                   (SELECT COUNT(*) FROM tasks WHERE project_id = p.id AND status = 'completed') AS completed_tasks
+            FROM projects p
+            WHERE p.team_id = ?
+            ORDER BY p.created_at DESC
+            LIMIT 3
+        ");
+        $projStmt->execute([$teamId]);
+        $teamProjects = $projStmt->fetchAll(PDO::FETCH_ASSOC);
+
+        $pCountStmt = $conn->prepare("SELECT COUNT(*) FROM projects WHERE team_id = ?");
+        $pCountStmt->execute([$teamId]);
+        $projectsCount = (int) $pCountStmt->fetchColumn();
+    } catch (PDOException $e) {
+        $projectsCount = 0;
+    }
 
     // Team members
     $membersQuery = $conn->prepare("
@@ -71,16 +96,18 @@ if ($team) {
 
         // Top 4 recent tasks
         $tasksListStmt = $conn->prepare("
-            SELECT t.id, t.title, t.description, t.status, t.due_date, t.created_at,
-                   tm.team_name, u.full_name AS assigner_name
+            SELECT t.id, t.title, t.description, t.status, t.priority, t.due_date, t.created_at,
+                   tm.team_name, p.name AS project_name, u.full_name AS assigner_name
             FROM tasks t
             LEFT JOIN teams tm ON t.team_id = tm.id
+            LEFT JOIN projects p ON t.project_id = p.id
             LEFT JOIN users u ON t.created_by = u.id
             WHERE t.assigned_to = ?
             ORDER BY
                 CASE WHEN t.status = 'pending' THEN 0
                      WHEN t.status = 'in_progress' THEN 1
                      ELSE 2 END,
+                FIELD(t.priority, 'high', 'medium', 'low'),
                 t.due_date ASC
             LIMIT 4
         ");
@@ -139,10 +166,10 @@ include __DIR__ . "/../includes/layout_head.php";
 
             <!-- Statistics Grid (Real DB Values) -->
             <section class="stats-grid" aria-label="Key workspace metrics">
-                <!-- Total Workspace Projects / Team -->
+                <!-- Total Workspace Projects -->
                 <div class="stat-card">
                     <div class="stat-card-header">
-                        <span class="stat-label">Active Workspace</span>
+                        <span class="stat-label">Team Projects</span>
                         <div class="stat-icon-wrapper blue">
                             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                                 <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
@@ -151,7 +178,7 @@ include __DIR__ . "/../includes/layout_head.php";
                             </svg>
                         </div>
                     </div>
-                    <div class="stat-value"><?php echo $team ? '1' : '0'; ?></div>
+                    <div class="stat-value"><?php echo $projectsCount; ?></div>
                     <div class="stat-trend">
                         <span><?php echo $team ? htmlspecialchars($team['team_name']) : 'No team assigned'; ?></span>
                     </div>
@@ -229,6 +256,7 @@ include __DIR__ . "/../includes/layout_head.php";
                                         <thead>
                                             <tr>
                                                 <th>Task Title</th>
+                                                <th>Priority</th>
                                                 <th>Due Date</th>
                                                 <th>Status</th>
                                                 <th style="text-align: right;">Action</th>
@@ -238,15 +266,24 @@ include __DIR__ . "/../includes/layout_head.php";
                                             <?php foreach ($recentTasks as $task): ?>
                                                 <?php
                                                     $isOverdue = $task['due_date'] && $task['due_date'] < date('Y-m-d') && $task['status'] !== 'completed';
+                                                    $priority = $task['priority'] ?? 'medium';
                                                 ?>
                                                 <tr>
                                                     <td>
                                                         <div style="font-weight: 600; color: var(--text-primary);">
                                                             <?php echo htmlspecialchars($task['title']); ?>
                                                         </div>
-                                                        <div style="font-size: 0.78rem; color: var(--text-muted); max-width: 380px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 2px;">
+                                                        <div style="font-size: 0.78rem; color: var(--text-muted); max-width: 340px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 2px;">
+                                                            <?php if (!empty($task['project_name'])): ?>
+                                                                <strong style="color: var(--text-secondary);"><?php echo htmlspecialchars($task['project_name']); ?></strong> &bull;
+                                                            <?php endif; ?>
                                                             <?php echo htmlspecialchars($task['description']); ?>
                                                         </div>
+                                                    </td>
+                                                    <td>
+                                                        <span class="priority-badge priority-<?php echo htmlspecialchars($priority); ?>">
+                                                            <?php echo ucfirst(htmlspecialchars($priority)); ?>
+                                                        </span>
                                                     </td>
                                                     <td>
                                                         <span style="font-size: 0.82rem; color: <?php echo $isOverdue ? 'var(--danger)' : 'var(--text-secondary)'; ?>; font-weight: <?php echo $isOverdue ? '700' : '500'; ?>;">
@@ -277,6 +314,51 @@ include __DIR__ . "/../includes/layout_head.php";
                                     <h4 class="empty-state-title">No pending tasks</h4>
                                     <p class="empty-state-text">You are fully up to date on all assigned tasks. Check back when your team lead creates new milestones.</p>
                                     <a href="tasks.php" class="btn btn-secondary btn-sm">Open Task Board</a>
+                                </div>
+                            <?php endif; ?>
+                        </div>
+                    </div>
+
+                    <!-- Workspace Projects Overview -->
+                    <div class="card" style="margin-bottom: 24px;">
+                        <div class="card-header">
+                            <div>
+                                <h3 class="card-title">Workspace Projects</h3>
+                                <p class="card-subtitle">Active initiatives and milestone progress</p>
+                            </div>
+                            <a href="projects.php" class="btn btn-ghost btn-sm">All Projects &rarr;</a>
+                        </div>
+                        <div class="card-body">
+                            <?php if (!empty($teamProjects)): ?>
+                                <div style="display: flex; flex-direction: column; gap: 14px;">
+                                    <?php foreach ($teamProjects as $proj): ?>
+                                        <?php
+                                            $ptTotal = (int) $proj['total_tasks'];
+                                            $ptDone = (int) $proj['completed_tasks'];
+                                            $ptPct = $ptTotal > 0 ? round(($ptDone / $ptTotal) * 100) : ($proj['status'] === 'completed' ? 100 : 0);
+                                        ?>
+                                        <div style="padding: 14px; background: var(--bg-elevated); border: 1px solid var(--border); border-radius: var(--radius-md);">
+                                            <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 6px;">
+                                                <strong style="font-size: 0.92rem; color: var(--text-primary);"><?php echo htmlspecialchars($proj['name']); ?></strong>
+                                                <span class="status-badge status-<?php echo htmlspecialchars($proj['status']); ?>">
+                                                    <?php echo ucwords(str_replace('_', ' ', htmlspecialchars($proj['status']))); ?>
+                                                </span>
+                                            </div>
+                                            <p style="font-size: 0.8rem; color: var(--text-secondary); margin-bottom: 10px;"><?php echo htmlspecialchars($proj['description']); ?></p>
+                                            <div style="display: flex; justify-content: space-between; font-size: 0.74rem; color: var(--text-muted); margin-bottom: 5px;">
+                                                <span>Progress (<?php echo $ptDone; ?>/<?php echo $ptTotal; ?> tasks)</span>
+                                                <span>Deadline: <?php echo $proj['deadline'] ? date('M j, Y', strtotime($proj['deadline'])) : 'Flexible'; ?> &bull; <strong><?php echo $ptPct; ?>%</strong></span>
+                                            </div>
+                                            <div class="progress-bar-wrap">
+                                                <div class="progress-bar-fill <?php echo $ptPct >= 100 ? 'green' : 'blue'; ?>" style="width: <?php echo $ptPct; ?>%;"></div>
+                                            </div>
+                                        </div>
+                                    <?php endforeach; ?>
+                                </div>
+                            <?php else: ?>
+                                <div class="empty-state" style="padding: 24px 12px;">
+                                    <h4 class="empty-state-title">No projects created yet</h4>
+                                    <p class="empty-state-text">Projects assigned to your workspace by your Project Lead will appear here.</p>
                                 </div>
                             <?php endif; ?>
                         </div>

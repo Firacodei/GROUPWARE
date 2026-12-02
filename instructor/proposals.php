@@ -1,9 +1,21 @@
 <?php
 session_start();
 require_once __DIR__ . "/../config/database.php";
+require_once __DIR__ . "/../config/schema_helper.php";
+require_once __DIR__ . "/../config/activity_logger.php";
 require_once __DIR__ . "/../includes/auth.php";
+require_once __DIR__ . "/../includes/proposal_comments_helper.php";
 
 requireAuth('instructor', '../login.php');
+ensureGroupwareSchema($conn);
+
+$instructorId = (int) $_SESSION['user_id'];
+if (empty($_SESSION['csrf_token'])) {
+    $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+}
+$csrfToken = $_SESSION['csrf_token'];
+
+$commentResult = handleProposalCommentPost($conn, $instructorId, 'instructor');
 
 $statusFilter = $_GET['status'] ?? 'all';
 $validStatuses = ['all', 'pending', 'approved', 'rejected'];
@@ -49,6 +61,8 @@ try {
     error_log("Instructor proposals error: " . $e->getMessage());
 }
 
+$commentsMap = getProposalCommentsMap($conn, array_column($proposals, 'id'));
+
 $pageTitle = "Proposals Monitor";
 $pageTitleHeader = "Proposals";
 $activeNav = "proposals";
@@ -67,9 +81,15 @@ include __DIR__ . "/../includes/layout_head.php";
             <div class="page-header">
                 <div>
                     <h1 class="page-title">Proposals Monitoring &amp; Decision Audit</h1>
-                    <p class="page-subtitle">Supervise cross-team change proposals, peer consensus rates, and majority decisions.</p>
+                    <p class="page-subtitle">Supervise cross-team change proposals, participate in discussions, and review majority decisions.</p>
                 </div>
             </div>
+
+            <?php if ($commentResult !== null): ?>
+                <div class="alert <?php echo $commentResult['success'] ? 'alert-success' : 'alert-danger'; ?>" role="alert">
+                    <span><?php echo htmlspecialchars($commentResult['message']); ?></span>
+                </div>
+            <?php endif; ?>
 
             <!-- Filters -->
             <form method="GET" action="proposals.php" style="display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; margin-bottom: 22px;">
@@ -137,6 +157,11 @@ include __DIR__ . "/../includes/layout_head.php";
                                     <span>Rejections: <?php echo (int) $prop['rejections']; ?></span>
                                 </div>
                             </div>
+
+                            <?php
+                                $actionUrl = 'proposals.php' . ($teamFilter || $statusFilter !== 'all' ? ('?team_id=' . $teamFilter . '&status=' . urlencode($statusFilter)) : '');
+                                renderProposalDiscussionBlock((int) $prop['id'], $commentsMap[(int) $prop['id']] ?? [], $csrfToken, $actionUrl);
+                            ?>
                         </article>
                     <?php endforeach; ?>
                 </div>

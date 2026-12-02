@@ -98,6 +98,15 @@ if ($userRole === 'admin') {
             </li>
 
             <?php if ($userRole === 'student'): ?>
+                <!-- My Projects -->
+                <li>
+                    <a href="<?php echo $rootUrl; ?>student/projects.php" class="nav-item-link <?php echo $activeNav === 'projects' ? 'active' : ''; ?>" title="My Projects">
+                        <svg class="nav-item-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
+                        </svg>
+                        <span class="nav-item-text">My Projects</span>
+                    </a>
+                </li>
                 <!-- Tasks -->
                 <li>
                     <a href="<?php echo $rootUrl; ?>student/tasks.php" class="nav-item-link <?php echo $activeNav === 'tasks' ? 'active' : ''; ?>" title="My Tasks">
@@ -157,6 +166,15 @@ if ($userRole === 'admin') {
                     </a>
                 </li>
             <?php elseif ($userRole === 'instructor'): ?>
+                <!-- Projects -->
+                <li>
+                    <a href="<?php echo $rootUrl; ?>instructor/projects.php" class="nav-item-link <?php echo $activeNav === 'projects' ? 'active' : ''; ?>" title="Projects">
+                        <svg class="nav-item-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
+                        </svg>
+                        <span class="nav-item-text">Projects</span>
+                    </a>
+                </li>
                 <!-- Task Management -->
                 <li>
                     <a href="<?php echo $rootUrl; ?>instructor/tasks.php" class="nav-item-link <?php echo $activeNav === 'tasks' ? 'active' : ''; ?>" title="Task Management">
