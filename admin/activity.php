@@ -3,10 +3,23 @@ session_start();
 require_once __DIR__ . "/../config/database.php";
 require_once __DIR__ . "/../config/activity_logger.php";
 require_once __DIR__ . "/../includes/auth.php";
+require_once __DIR__ . "/../includes/export_helper.php";
 
 requireAuth('admin', '../login.php');
 
-$activities = getAllRecentActivities($conn, 100);
+$activities = getAllRecentActivities($conn, 150);
+
+if (($_GET['export'] ?? '') === 'csv') {
+    $rows = array_map(fn($a) => [
+        $a['id'],
+        $a['team_name'] ?? 'System',
+        $a['full_name'] ?? 'System',
+        $a['activity_type'],
+        $a['description'],
+        $a['created_at'],
+    ], $activities);
+    outputCsvDownload('system_audit_log.csv', ['ID', 'Team', 'User', 'Type', 'Description', 'Timestamp'], $rows);
+}
 
 $pageTitle = "System Activity Log";
 $pageTitleHeader = "Activity History";
@@ -27,6 +40,10 @@ include __DIR__ . "/../includes/layout_head.php";
                 <div>
                     <h1 class="page-title">Enterprise Activity &amp; Security Audit Trail</h1>
                     <p class="page-subtitle">Complete chronological event record across all workspaces, users, proposals, and tasks.</p>
+                </div>
+                <div class="page-actions">
+                    <a href="activity.php?export=csv" class="btn btn-secondary">Export CSV</a>
+                    <button type="button" class="btn btn-secondary" onclick="window.print();">Print</button>
                 </div>
             </div>
 

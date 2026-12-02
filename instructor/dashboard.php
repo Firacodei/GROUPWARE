@@ -105,6 +105,9 @@ include __DIR__ . "/../includes/layout_head.php";
                         </svg>
                         <span>Create &amp; Assign Task</span>
                     </a>
+                    <a href="assessments.php" class="btn btn-secondary">
+                        <span>Assessments &amp; Marks</span>
+                    </a>
                     <a href="projects.php" class="btn btn-secondary">
                         <span>Projects (<?php echo $totalProjectsCount; ?>)</span>
                     </a>

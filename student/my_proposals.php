@@ -23,7 +23,7 @@ $commentResult = handleProposalCommentPost($conn, $userId, 'student', $userTeamI
 
 // Fetch proposals submitted by this user
 $stmt = $conn->prepare("
-    SELECT id, title, description, status, created_at
+    SELECT id, title, description, reference_url, status, created_at
     FROM proposals
     WHERE proposed_by = ?
     ORDER BY created_at DESC
@@ -134,6 +134,14 @@ include __DIR__ . "/../includes/layout_head.php";
                             </div>
 
                             <p style="font-size: 0.88rem; color: var(--text-secondary); line-height: 1.6; white-space: pre-wrap; margin: 0;"><?php echo htmlspecialchars($prop['description']); ?></p>
+                            <?php if (!empty($prop['reference_url'])): ?>
+                                <div style="margin-top: 12px;">
+                                    <a href="<?php echo htmlspecialchars($prop['reference_url']); ?>" target="_blank" rel="noopener noreferrer" class="reference-link-chip">
+                                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>
+                                        <span><?php echo htmlspecialchars($prop['reference_url']); ?></span>
+                                    </a>
+                                </div>
+                            <?php endif; ?>
 
                             <?php renderProposalDiscussionBlock((int) $prop['id'], $commentsMap[(int) $prop['id']] ?? [], $csrfToken, 'my_proposals.php'); ?>
                         </article>

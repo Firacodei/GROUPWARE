@@ -14,6 +14,8 @@ $totalTasks = 0;
 $completedTasks = 0;
 $totalProposals = 0;
 $approvedProposals = 0;
+$activityTrendLabels = [];
+$activityTrendCounts = [];
 
 try {
     $totalUsers = (int) $conn->query("SELECT COUNT(*) FROM users")->fetchColumn();
@@ -36,6 +38,24 @@ try {
     if ($propRow) {
         $totalProposals = (int) $propRow['total'];
         $approvedProposals = (int) ($propRow['approved'] ?? 0);
+    }
+
+    $trendRows = $conn->query("
+        SELECT DATE(created_at) AS day, COUNT(*) AS cnt
+        FROM activity_logs
+        WHERE created_at >= DATE_SUB(CURDATE(), INTERVAL 6 DAY)
+        GROUP BY DATE(created_at)
+        ORDER BY day ASC
+    ")->fetchAll(PDO::FETCH_ASSOC);
+
+    $trendMap = [];
+    foreach ($trendRows as $tr) {
+        $trendMap[$tr['day']] = (int) $tr['cnt'];
+    }
+    for ($i = 6; $i >= 0; $i--) {
+        $d = date('Y-m-d', strtotime("-$i days"));
+        $activityTrendLabels[] = date('M j', strtotime($d));
+        $activityTrendCounts[] = $trendMap[$d] ?? 0;
     }
 } catch (PDOException $e) {}
 
@@ -60,7 +80,10 @@ include __DIR__ . "/../includes/layout_head.php";
             <div class="page-header">
                 <div>
                     <h1 class="page-title">Enterprise System Analytics</h1>
-                    <p class="page-subtitle">Platform adoption, workspace health, and organization-wide execution velocity.</p>
+                    <p class="page-subtitle">Platform adoption, workspace health, and 7-day activity velocity.</p>
+                </div>
+                <div class="page-actions">
+                    <button type="button" class="btn btn-secondary" onclick="window.print();">Print Report</button>
                 </div>
             </div>
 
@@ -99,37 +122,8 @@ include __DIR__ . "/../includes/layout_head.php";
                         </div>
                     </div>
                     <div class="card-body">
-                        <div style="margin-bottom: 20px;">
-                            <?php $mPct = $totalUsers > 0 ? round(($studentsCount / $totalUsers) * 100) : 0; ?>
-                            <div style="display: flex; justify-content: space-between; font-size: 0.84rem; margin-bottom: 6px;">
-                                <span>Team Members (<?php echo $studentsCount; ?>)</span>
-                                <strong style="color: var(--primary);"><?php echo $mPct; ?>%</strong>
-                            </div>
-                            <div class="progress-bar-wrap">
-                                <div class="progress-bar-fill blue" style="width: <?php echo $mPct; ?>%;"></div>
-                            </div>
-                        </div>
-
-                        <div style="margin-bottom: 20px;">
-                            <?php $lPct = $totalUsers > 0 ? round(($instructorsCount / $totalUsers) * 100) : 0; ?>
-                            <div style="display: flex; justify-content: space-between; font-size: 0.84rem; margin-bottom: 6px;">
-                                <span>Project Leads (<?php echo $instructorsCount; ?>)</span>
-                                <strong style="color: var(--warning);"><?php echo $lPct; ?>%</strong>
-                            </div>
-                            <div class="progress-bar-wrap">
-                                <div class="progress-bar-fill amber" style="width: <?php echo $lPct; ?>%;"></div>
-                            </div>
-                        </div>
-
-                        <div>
-                            <?php $aPct = $totalUsers > 0 ? round(($adminsCount / $totalUsers) * 100) : 0; ?>
-                            <div style="display: flex; justify-content: space-between; font-size: 0.84rem; margin-bottom: 6px;">
-                                <span>Administrators (<?php echo $adminsCount; ?>)</span>
-                                <strong style="color: #A855F7;"><?php echo $aPct; ?>%</strong>
-                            </div>
-                            <div class="progress-bar-wrap">
-                                <div class="progress-bar-fill" style="background: #A855F7; width: <?php echo $aPct; ?>%;"></div>
-                            </div>
+                        <div class="chart-canvas-wrap">
+                            <canvas id="adminRoleChart"></canvas>
                         </div>
                     </div>
                 </div>
@@ -137,29 +131,13 @@ include __DIR__ . "/../includes/layout_head.php";
                 <div class="card">
                     <div class="card-header">
                         <div>
-                            <h3 class="card-title">Milestone Completion &amp; Proposals</h3>
-                            <p class="card-subtitle">Global platform throughput</p>
+                            <h3 class="card-title">7-Day Platform Activity</h3>
+                            <p class="card-subtitle">Logged events per day across all teams</p>
                         </div>
                     </div>
                     <div class="card-body">
-                        <div style="margin-bottom: 20px;">
-                            <div style="display: flex; justify-content: space-between; font-size: 0.84rem; margin-bottom: 6px;">
-                                <span>Tasks Delivered (<?php echo $completedTasks; ?> / <?php echo $totalTasks; ?>)</span>
-                                <strong style="color: var(--success);"><?php echo $taskCompletionRate; ?>%</strong>
-                            </div>
-                            <div class="progress-bar-wrap">
-                                <div class="progress-bar-fill green" style="width: <?php echo $taskCompletionRate; ?>%;"></div>
-                            </div>
-                        </div>
-
-                        <div>
-                            <div style="display: flex; justify-content: space-between; font-size: 0.84rem; margin-bottom: 6px;">
-                                <span>Consensus Reached (<?php echo $approvedProposals; ?> / <?php echo $totalProposals; ?>)</span>
-                                <strong style="color: var(--primary);"><?php echo $proposalApprovalRate; ?>%</strong>
-                            </div>
-                            <div class="progress-bar-wrap">
-                                <div class="progress-bar-fill blue" style="width: <?php echo $proposalApprovalRate; ?>%;"></div>
-                            </div>
+                        <div class="chart-canvas-wrap">
+                            <canvas id="adminActivityTrendChart"></canvas>
                         </div>
                     </div>
                 </div>
@@ -167,5 +145,59 @@ include __DIR__ . "/../includes/layout_head.php";
         </main>
     </div>
 </div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<script>
+(() => {
+    if (typeof Chart === 'undefined') return;
+    Chart.defaults.color = '#94A3B8';
+    Chart.defaults.borderColor = '#273449';
+
+    const roleCtx = document.getElementById('adminRoleChart');
+    if (roleCtx) {
+        new Chart(roleCtx, {
+            type: 'doughnut',
+            data: {
+                labels: ['Team Members', 'Project Leads', 'Administrators'],
+                datasets: [{
+                    data: <?php echo json_encode([$studentsCount, $instructorsCount, $adminsCount]); ?>,
+                    backgroundColor: ['#3B82F6', '#F59E0B', '#A855F7'],
+                    borderColor: '#151C2C',
+                    borderWidth: 3
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { position: 'bottom' } }
+            }
+        });
+    }
+
+    const trendCtx = document.getElementById('adminActivityTrendChart');
+    if (trendCtx) {
+        new Chart(trendCtx, {
+            type: 'line',
+            data: {
+                labels: <?php echo json_encode($activityTrendLabels); ?>,
+                datasets: [{
+                    label: 'Events',
+                    data: <?php echo json_encode($activityTrendCounts); ?>,
+                    borderColor: '#3B82F6',
+                    backgroundColor: 'rgba(59, 130, 246, 0.15)',
+                    fill: true,
+                    tension: 0.35
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { display: false } },
+                scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }
+            }
+        });
+    }
+})();
+</script>
 
 <?php include __DIR__ . "/../includes/layout_footer.php"; ?>

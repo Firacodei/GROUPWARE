@@ -1887,3 +1887,64 @@ img, svg {
     align-items: center;
     gap: 8px;
 }
+
+/* --------------------------------------------------------------------------
+   19. REFERENCE LINKS & PRINT REPORT STYLES
+   -------------------------------------------------------------------------- */
+.reference-link-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: var(--radius-sm);
+    background: var(--primary-subtle);
+    border: 1px solid rgba(59, 130, 246, 0.3);
+    color: #60A5FA;
+    font-size: 0.78rem;
+    font-weight: 500;
+    text-decoration: none;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.reference-link-chip:hover {
+    background: rgba(59, 130, 246, 0.2);
+    color: #93C5FD;
+}
+
+.chart-canvas-wrap {
+    position: relative;
+    height: 260px;
+    width: 100%;
+}
+
+@media print {
+    body, .app-shell, .app-main {
+        background: #FFFFFF !important;
+        color: #0F172A !important;
+        margin-left: 0 !important;
+    }
+    .app-sidebar,
+    .app-topbar,
+    .page-actions,
+    .btn,
+    .comment-form,
+    .no-print {
+        display: none !important;
+    }
+    .card, .stat-card {
+        background: #FFFFFF !important;
+        border: 1px solid #CBD5E1 !important;
+        color: #0F172A !important;
+        box-shadow: none !important;
+        break-inside: avoid;
+    }
+    .page-title, .card-title, .stat-value {
+        color: #0F172A !important;
+    }
+    .page-subtitle, .card-subtitle, .stat-label, .stat-trend {
+        color: #475569 !important;
+    }
+}

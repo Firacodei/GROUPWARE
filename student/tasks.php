@@ -90,7 +90,7 @@ if (!in_array($priorityFilter, ['all', 'high', 'medium', 'low'], true)) {
 $tasks = [];
 try {
     $sql = "
-        SELECT t.id, t.title, t.description, t.status, t.priority, t.due_date, t.created_at,
+        SELECT t.id, t.title, t.description, t.reference_url, t.status, t.priority, t.due_date, t.created_at,
                tm.team_name, p.name AS project_name, creator.full_name AS instructor_name
         FROM tasks t
         INNER JOIN teams tm ON tm.id = t.team_id
@@ -222,7 +222,15 @@ include __DIR__ . "/../includes/layout_head.php";
                                 </div>
                             </div>
 
-                            <p style="font-size: 0.88rem; color: var(--text-secondary); line-height: 1.6; margin-bottom: 18px; white-space: pre-wrap;"><?php echo htmlspecialchars($task['description']); ?></p>
+                            <p style="font-size: 0.88rem; color: var(--text-secondary); line-height: 1.6; margin-bottom: 14px; white-space: pre-wrap;"><?php echo htmlspecialchars($task['description']); ?></p>
+                            <?php if (!empty($task['reference_url'])): ?>
+                                <div style="margin-bottom: 16px;">
+                                    <a href="<?php echo htmlspecialchars($task['reference_url']); ?>" target="_blank" rel="noopener noreferrer" class="reference-link-chip">
+                                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>
+                                        <span><?php echo htmlspecialchars($task['reference_url']); ?></span>
+                                    </a>
+                                </div>
+                            <?php endif; ?>
 
                             <!-- Task Status Update Control -->
                             <form method="POST" action="tasks.php" style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding-top: 14px; border-top: 1px solid var(--border);">
